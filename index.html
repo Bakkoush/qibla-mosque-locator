@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qibla — London Mosque Locator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root {
+    --green: #1a5c3a;
+    --green-light: #2d7a50;
+    --green-pale: #e8f4ed;
+    --gold: #c9963a;
+    --gold-light: #f0d080;
+    --cream: #faf8f3;
+    --ink: #1a1a18;
+    --muted: #6b6b60;
+    --border: #e2ddd6;
+    --white: #ffffff;
+    --shadow: 0 2px 16px rgba(26,92,58,0.10);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--green);
+    color: white;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--gold);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-icon svg { width: 22px; height: 22px; fill: white; }
+  .logo-text h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    line-height: 1;
+  }
+  .logo-text p {
+    font-size: 11px;
+    color: rgba(255,255,255,0.65);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .header-right {
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+  }
+  .header-right strong { color: var(--gold-light); font-weight: 500; }
+
+  /* LAYOUT */
+  .app-layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    height: calc(100vh - 64px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--white);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* SEARCH */
+  .search-section {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .search-wrap {
+    position: relative;
+    margin-bottom: 12px;
+  }
+  .search-wrap input {
+    width: 100%;
+    padding: 11px 16px 11px 42px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    background: var(--cream);
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-wrap input:focus { border-color: var(--green); background: white; }
+  .search-wrap input::placeholder { color: var(--muted); }
+  .search-icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search-btn {
+    width: 100%;
+    padding: 10px;
+    background: var(--green);
+    color: white;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .search-btn:hover { background: var(--green-light); }
+
+  /* FILTERS */
+  .filter-section {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--cream);
+  }
+  .filter-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .chip {
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+    background: white;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .chip:hover { border-color: var(--green); color: var(--green); }
+  .chip.active { background: var(--green); border-color: var(--green); color: white; font-weight: 500; }
+
+  /* RESULTS */
+  .results-header {
+    padding: 14px 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .results-count {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .results-count strong { color: var(--ink); }
+  .sort-select {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 8px;
+    background: white;
+    outline: none;
+    cursor: pointer;
+  }
+  .mosque-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 12px 12px;
+  }
+  .mosque-list::-webkit-scrollbar { width: 4px; }
+  .mosque-list::-webkit-scrollbar-track { background: transparent; }
+  .mosque-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* MOSQUE CARD */
+  .mosque-card {
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .mosque-card:hover { border-color: var(--green); box-shadow: var(--shadow); transform: translateY(-1px); }
+  .mosque-card.selected { border-color: var(--green); border-width: 2px; background: var(--green-pale); }
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .card-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.3;
+    flex: 1;
+    padding-right: 8px;
+  }
+  .distance-badge {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--green);
+    background: var(--green-pale);
+    padding: 3px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .card-borough {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    border: 1px solid;
+  }
+  .tag-sisters { background: #fef0f6; border-color: #f4c0d6; color: #a0305c; }
+  .tag-wudu { background: #e8f4ed; border-color: #9fd4b5; color: #1a5c3a; }
+  .tag-parking { background: #faf4e2; border-color: #e8cc82; color: #7a5a10; }
+  .tag-wheelchair { background: #eff4ff; border-color: #b5c9f4; color: #234faa; }
+  .tag-quran { background: #f3efff; border-color: #c8bef4; color: #4a2a9e; }
+  .tag-open { background: #e8f4ed; border-color: #9fd4b5; color: #1a5c3a; }
+  .card-next-prayer {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .prayer-pill {
+    font-weight: 500;
+    color: var(--gold);
+    background: #fff8e6;
+    border: 1px solid var(--gold-light);
+    padding: 1px 8px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+
+  /* MAP */
+  #map {
+    height: 100%;
+    width: 100%;
+  }
+
+  /* DETAIL PANEL */
+  .detail-overlay {
+    display: none;
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
+    width: 340px;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+    z-index: 500;
+    overflow: hidden;
+    animation: slideUp 0.2s ease;
+  }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  .detail-overlay.open { display: block; }
+  .detail-header {
+    background: var(--green);
+    color: white;
+    padding: 18px 20px;
+    position: relative;
+  }
+  .detail-close {
+    position: absolute; top: 14px; right: 16px;
+    width: 28px; height: 28px;
+    background: rgba(255,255,255,0.2);
+    border: none; border-radius: 50%;
+    color: white; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .detail-close:hover { background: rgba(255,255,255,0.35); }
+  .detail-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin-bottom: 4px;
+    padding-right: 32px;
+  }
+  .detail-borough { font-size: 12px; color: rgba(255,255,255,0.7); }
+  .detail-body { padding: 18px 20px; max-height: 60vh; overflow-y: auto; }
+  .detail-section { margin-bottom: 16px; }
+  .detail-section-title {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .detail-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .detail-icon { color: var(--green); flex-shrink: 0; margin-top: 2px; }
+
+  /* PRAYER TIMES TABLE */
+  .prayer-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .prayer-table td {
+    padding: 6px 0;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .prayer-table tr:last-child td { border-bottom: none; }
+  .prayer-table .p-name { color: var(--muted); }
+  .prayer-table .p-time { text-align: right; font-weight: 500; color: var(--ink); }
+  .prayer-table tr.current-prayer td { color: var(--green); font-weight: 500; }
+  .prayer-table .current-prayer .p-name::after { content: ' ◀'; font-size: 10px; }
+
+  /* MAP area relative */
+  .map-area { position: relative; }
+
+  /* Leaflet popup override */
+  .leaflet-popup-content-wrapper {
+    border-radius: 10px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15) !important;
+    border: none !important;
+  }
+  .leaflet-popup-content { margin: 0 !important; }
+  .popup-inner { padding: 14px 16px; min-width: 180px; }
+  .popup-name { font-family: 'Playfair Display', serif; font-weight: 600; font-size: 14px; color: var(--ink); margin-bottom: 4px; }
+  .popup-borough { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .popup-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; font-weight: 500;
+    background: var(--green); color: white;
+    border: none; border-radius: 8px;
+    padding: 6px 14px; cursor: pointer;
+    width: 100%;
+    transition: background 0.15s;
+  }
+  .popup-btn:hover { background: var(--green-light); }
+
+  /* NO RESULTS */
+  .no-results {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+  }
+  .no-results p { font-size: 14px; margin-top: 8px; }
+
+  /* Loading */
+  .loading-state {
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 20px; color: var(--muted); font-size: 14px; gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2C8.5 2 6 4.5 6 6c0 1 .5 2 1 2.5V11H5v2h14v-2h-2V8.5c.5-.5 1-1.5 1-2.5 0-1.5-2.5-4-6-4zm0 2c2.2 0 4 1.5 4 2 0 .5-.5 1.2-1 1.5L14 8H10l-1-.5C8.5 7.2 8 6.5 8 6c0-.5 1.8-2 4-2zM4 14v6h16v-6H4zm2 2h12v2H6v-2z"/>
+      </svg>
+    </div>
+    <div class="logo-text">
+      <h1>Qibla</h1>
+      <p>London Mosque Locator</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <strong id="mosque-count">21</strong> mosques · London
+  </div>
+</header>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="search-section">
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="search-input" placeholder="Search by name, area, or postcode…" />
+      </div>
+      <button class="search-btn" onclick="useMyLocation()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+        Use my location
+      </button>
+    </div>
+    <div class="filter-section">
+      <div class="filter-label">Facilities</div>
+      <div class="filter-chips" id="filter-chips">
+        <span class="chip" data-filter="sisters" onclick="toggleFilter(this)">Sisters section</span>
+        <span class="chip" data-filter="wudu" onclick="toggleFilter(this)">Wudu facilities</span>
+        <span class="chip" data-filter="parking" onclick="toggleFilter(this)">Parking</span>
+        <span class="chip" data-filter="wheelchair" onclick="toggleFilter(this)">Wheelchair access</span>
+        <span class="chip" data-filter="quran" onclick="toggleFilter(this)">Quran classes</span>
+        <span class="chip" data-filter="open" onclick="toggleFilter(this)">Open now</span>
+      </div>
+    </div>
+    <div class="results-header">
+      <div class="results-count" id="results-count"><strong>21</strong> results</div>
+      <select class="sort-select" id="sort-select" onchange="renderList()">
+        <option value="name">Sort: A–Z</option>
+        <option value="distance">Sort: Distance</option>
+        <option value="borough">Sort: Borough</option>
+      </select>
+    </div>
+    <div class="mosque-list" id="mosque-list"></div>
+  </aside>
+
+  <div class="map-area" style="position:relative;">
+    <div id="map"></div>
+    <div class="detail-overlay" id="detail-overlay">
+      <div class="detail-header">
+        <div class="detail-name" id="detail-name"></div>
+        <div class="detail-borough" id="detail-borough"></div>
+        <button class="detail-close" onclick="closeDetail()">✕</button>
+      </div>
+      <div class="detail-body">
+        <div class="detail-section">
+          <div class="detail-section-title">Address</div>
+          <div class="detail-row"><span class="detail-icon">📍</span><span id="detail-address"></span></div>
+        </div>
+        <div class="detail-section">
+          <div class="detail-section-title">Contact</div>
+          <div class="detail-row"><span class="detail-icon">📞</span><span id="detail-phone"></span></div>
+          <div class="detail-row"><span class="detail-icon">🌐</span><span id="detail-web"></span></div>
+        </div>
+        <div class="detail-section">
+          <div class="detail-section-title">Today's Prayer Times</div>
+          <table class="prayer-table" id="detail-prayers"></table>
+        </div>
+        <div class="detail-section">
+          <div class="detail-section-title">Facilities</div>
+          <div id="detail-tags" class="tag-row"></div>
+        </div>
+        <div class="detail-section">
+          <div class="detail-section-title">About</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.6;" id="detail-about"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const MOSQUES = [
+  {
+    id: 1,
+    name: "East London Mosque",
+    borough: "Tower Hamlets",
+    postcode: "E1 1HH",
+    address: "82-92 Whitechapel Rd, London E1 1HH",
+    lat: 51.5185, lng: -0.0647,
+    phone: "020 7650 3000",
+    website: "eastlondonmosque.org.uk",
+    facilities: ["sisters", "wudu", "parking", "wheelchair", "quran"],
+    about: "One of the largest mosques in the UK, accommodating over 7,000 worshippers. Features a Muslim Centre with library, gym, and community hall.",
+    prayers: { fajr:"05:12", zuhr:"13:15", asr:"16:30", maghrib:"20:42", isha:"22:00" },
+    open24: true
+  },
+  {
+    id: 2,
+    name: "Regent's Park Mosque",
+    borough: "Westminster",
+    postcode: "NW1 4RY",
+    address: "146 Park Road, London NW1 4RY",
+    lat: 51.5267, lng: -0.1618,
+    phone: "020 7724 3363",
+    website: "iccuk.org",
+    facilities: ["sisters", "wudu", "parking", "wheelchair", "quran"],
+    about: "The Islamic Cultural Centre of London, opened in 1978. One of the most prominent mosques in Europe with a stunning golden dome visible across Regent's Park.",
+    prayers: { fajr:"05:10", zuhr:"13:15", asr:"16:28", maghrib:"20:41", isha:"21:58" },
+    open24: false
+  },
+  {
+    id: 3,
+    name: "Finsbury Park Mosque",
+    borough: "Islington",
+    postcode: "N4 2AD",
+    address: "St Thomas's Road, London N4 2AD",
+    lat: 51.5635, lng: -0.1040,
+    phone: "020 7272 0612",
+    website: "finsburyparkmosque.com",
+    facilities: ["sisters", "wudu", "quran"],
+    about: "North London Mosque & Muslim Community Centre, serving the Islington and Haringey communities since 1994.",
+    prayers: { fajr:"05:14", zuhr:"13:16", asr:"16:31", maghrib:"20:43", isha:"22:01" },
+    open24: false
+  },
+  {
+    id: 4,
+    name: "Brixton Mosque",
+    borough: "Lambeth",
+    postcode: "SW9 8LF",
+    address: "1 Gresham Road, London SW9 8LF",
+    lat: 51.4613, lng: -0.1143,
+    phone: "020 7733 7549",
+    website: "brixtonmosque.org.uk",
+    facilities: ["sisters", "wudu", "wheelchair"],
+    about: "The Islamic Cultural Centre Brixton, known for its vibrant and diverse community. Prominent in south London's Muslim community since the 1980s.",
+    prayers: { fajr:"05:18", zuhr:"13:17", asr:"16:32", maghrib:"20:44", isha:"22:02" },
+    open24: false
+  },
+  {
+    id: 5,
+    name: "Masjid Al-Falah",
+    borough: "Newham",
+    postcode: "E13 9HH",
+    address: "92 Plashet Grove, London E13 9HH",
+    lat: 51.5282, lng: 0.0367,
+    phone: "020 8471 2000",
+    website: "masjidal-falah.org",
+    facilities: ["sisters", "wudu", "parking", "quran"],
+    about: "A central mosque for the Plashet area, offering daily prayers, Jumu'ah, and a range of educational programmes for adults and children.",
+    prayers: { fajr:"05:11", zuhr:"13:14", asr:"16:29", maghrib:"20:41", isha:"21:59" },
+    open24: false
+  },
+  {
+    id: 6,
+    name: "Woolwich Mosque",
+    borough: "Greenwich",
+    postcode: "SE18 6LR",
+    address: "64 Wellington Street, London SE18 6LR",
+    lat: 51.4882, lng: 0.0643,
+    phone: "020 8854 1234",
+    website: "woolwichmosque.co.uk",
+    facilities: ["sisters", "wudu", "wheelchair"],
+    about: "Serving the Muslim community of South-East London, with regular Friday prayers, weekend Madrasah, and community outreach.",
+    prayers: { fajr:"05:13", zuhr:"13:15", asr:"16:30", maghrib:"20:42", isha:"22:00" },
+    open24: false
+  },
+  {
+    id: 7,
+    name: "Masjid Ibrahim",
+    borough: "Harrow",
+    postcode: "HA1 1JY",
+    address: "34 St Ann's Road, Harrow HA1 1JY",
+    lat: 51.5792, lng: -0.3381,
+    phone: "020 8863 4004",
+    website: "masjidibrahim.org.uk",
+    facilities: ["sisters", "wudu", "parking", "quran", "wheelchair"],
+    about: "One of the main mosques in Harrow, catering to a diverse Muslim community in North West London. Offers full-time Qur'an Hifz programme.",
+    prayers: { fajr:"05:09", zuhr:"13:13", asr:"16:27", maghrib:"20:40", isha:"21:57" },
+    open24: false
+  },
+  {
+    id: 8,
+    name: "Walthamstow Mosque",
+    borough: "Waltham Forest",
+    postcode: "E17 3LN",
+    address: "90 Hoe Street, London E17 3LN",
+    lat: 51.5824, lng: -0.0196,
+    phone: "020 8521 8081",
+    website: "walthamstowmosque.org",
+    facilities: ["sisters", "wudu", "quran"],
+    about: "Central mosque for the Walthamstow Muslim community, offering five daily prayers and a busy weekend Islamic school.",
+    prayers: { fajr:"05:10", zuhr:"13:14", asr:"16:29", maghrib:"20:41", isha:"21:59" },
+    open24: false
+  },
+  {
+    id: 9,
+    name: "Morden Mosque (Ahmadiyya)",
+    borough: "Merton",
+    postcode: "SM4 5LT",
+    address: "London Road, Morden SM4 5LT",
+    lat: 51.4038, lng: -0.1890,
+    phone: "020 8687 7777",
+    website: "ahmadiyya.org.uk",
+    facilities: ["sisters", "wudu", "parking", "wheelchair", "quran"],
+    about: "The Fazl Mosque — oldest mosque in London, built in 1926. Grade II listed building with beautiful architecture and a well-maintained garden.",
+    prayers: { fajr:"05:20", zuhr:"13:18", asr:"16:33", maghrib:"20:45", isha:"22:03" },
+    open24: false
+  },
+  {
+    id: 10,
+    name: "Al-Manaar Muslim Cultural Heritage Centre",
+    borough: "Kensington & Chelsea",
+    postcode: "W11 3AW",
+    address: "244 Acklam Road, London W11 3AW",
+    lat: 51.5197, lng: -0.2067,
+    phone: "020 8964 1496",
+    website: "al-manaar.org",
+    facilities: ["sisters", "wudu", "wheelchair"],
+    about: "Community centre and mosque serving North Kensington. Played a key role in the community response to the Grenfell Tower fire.",
+    prayers: { fajr:"05:11", zuhr:"13:14", asr:"16:28", maghrib:"20:41", isha:"21:58" },
+    open24: false
+  },
+  {
+    id: 11,
+    name: "Croydon Mosque & Islamic Centre",
+    borough: "Croydon",
+    postcode: "CR0 1YJ",
+    address: "760-762 London Road, Croydon CR0 1YJ",
+    lat: 51.3852, lng: -0.0972,
+    phone: "020 8680 2550",
+    website: "croydonmosque.org.uk",
+    facilities: ["sisters", "wudu", "parking", "quran"],
+    about: "The main mosque for the Muslim community of south London's largest borough, serving Croydon and surrounding areas.",
+    prayers: { fajr:"05:17", zuhr:"13:16", asr:"16:31", maghrib:"20:43", isha:"22:01" },
+    open24: false
+  },
+  {
+    id: 12,
+    name: "Ilford Islamic Centre",
+    borough: "Redbridge",
+    postcode: "IG1 4JH",
+    address: "26-30 Clements Road, Ilford IG1 4JH",
+    lat: 51.5594, lng: 0.0694,
+    phone: "020 8478 7891",
+    website: "ilfordic.org",
+    facilities: ["sisters", "wudu", "parking", "wheelchair"],
+    about: "A key Islamic centre in East London's Ilford area, with regular lectures, halaqas, and a large prayer hall.",
+    prayers: { fajr:"05:10", zuhr:"13:14", asr:"16:28", maghrib:"20:41", isha:"21:58" },
+    open24: false
+  },
+  {
+    id: 13,
+    name: "Ealing Mosque",
+    borough: "Ealing",
+    postcode: "W5 1AF",
+    address: "The Medina, Uxbridge Road, Ealing W5 1AF",
+    lat: 51.5143, lng: -0.3101,
+    phone: "020 8840 6505",
+    website: "ealingmosque.org",
+    facilities: ["sisters", "wudu", "parking", "quran"],
+    about: "Serving the Muslim community in West London, with a madrasah, weekend school, and regular community events.",
+    prayers: { fajr:"05:08", zuhr:"13:12", asr:"16:26", maghrib:"20:39", isha:"21:56" },
+    open24: false
+  },
+  {
+    id: 14,
+    name: "Tooting Islamic Centre",
+    borough: "Wandsworth",
+    postcode: "SW17 0SL",
+    address: "Lower Tooting Road, London SW17 0SL",
+    lat: 51.4286, lng: -0.1672,
+    phone: "020 8672 3443",
+    website: "tootingislamiccentre.com",
+    facilities: ["sisters", "wudu", "wheelchair"],
+    about: "South-West London mosque serving Tooting's diverse Muslim community. Known for its welcoming atmosphere and active youth group.",
+    prayers: { fajr:"05:16", zuhr:"13:16", asr:"16:31", maghrib:"20:43", isha:"22:01" },
+    open24: false
+  },
+  {
+    id: 15,
+    name: "Hackney Mosque",
+    borough: "Hackney",
+    postcode: "E8 1LD",
+    address: "376 Kingsland Road, London E8 1LD",
+    lat: 51.5425, lng: -0.0779,
+    phone: "020 7249 8811",
+    website: "hackneymosque.org",
+    facilities: ["sisters", "wudu"],
+    about: "Serving Hackney's Muslim population, one of the fastest-growing Muslim communities in London.",
+    prayers: { fajr:"05:12", zuhr:"13:15", asr:"16:30", maghrib:"20:42", isha:"22:00" },
+    open24: false
+  },
+  {
+    id: 16,
+    name: "Lewisham Islamic Centre",
+    borough: "Lewisham",
+    postcode: "SE13 5JN",
+    address: "363 Lewisham High Street, London SE13 5JN",
+    lat: 51.4614, lng: -0.0122,
+    phone: "020 8297 2877",
+    website: "lewishammic.org",
+    facilities: ["sisters", "wudu", "wheelchair", "quran"],
+    about: "Vibrant mosque and community centre in South-East London, with youth and women's programmes, and a Saturday school.",
+    prayers: { fajr:"05:14", zuhr:"13:15", asr:"16:30", maghrib:"20:42", isha:"22:00" },
+    open24: false
+  },
+  {
+    id: 17,
+    name: "Barking Mosque",
+    borough: "Barking & Dagenham",
+    postcode: "IG11 7RH",
+    address: "12-14 Cambridge Road, Barking IG11 7RH",
+    lat: 51.5366, lng: 0.0825,
+    phone: "020 8594 5323",
+    website: "barkingmosque.org",
+    facilities: ["sisters", "wudu", "parking"],
+    about: "A well-established mosque in the heart of Barking, serving one of the most rapidly growing Muslim communities in East London.",
+    prayers: { fajr:"05:09", zuhr:"13:13", asr:"16:28", maghrib:"20:40", isha:"21:57" },
+    open24: false
+  },
+  {
+    id: 18,
+    name: "Edmonton Mosque",
+    borough: "Enfield",
+    postcode: "N18 1PL",
+    address: "236 Fore Street, Edmonton N18 1PL",
+    lat: 51.6188, lng: -0.0604,
+    phone: "020 8345 6789",
+    website: "edmondtonmosque.org",
+    facilities: ["sisters", "wudu", "quran"],
+    about: "North London mosque serving the Edmonton and Enfield Muslim community, with active youth programmes and charitable work.",
+    prayers: { fajr:"05:11", zuhr:"13:14", asr:"16:29", maghrib:"20:42", isha:"22:00" },
+    open24: false
+  },
+  {
+    id: 19,
+    name: "Hounslow Jamia Mosque",
+    borough: "Hounslow",
+    postcode: "TW3 1LE",
+    address: "77-79 Wellington Road South, Hounslow TW3 1LE",
+    lat: 51.4643, lng: -0.3637,
+    phone: "020 8572 1242",
+    website: "hounslowjamia.org",
+    facilities: ["sisters", "wudu", "parking", "wheelchair"],
+    about: "Serving West London's Muslim community, the mosque also offers Islamic finance advice and community welfare services.",
+    prayers: { fajr:"05:06", zuhr:"13:11", asr:"16:25", maghrib:"20:38", isha:"21:55" },
+    open24: false
+  },
+  {
+    id: 20,
+    name: "Masjid e Tauheedul Islam",
+    borough: "Brent",
+    postcode: "HA9 7PB",
+    address: "20 Forty Avenue, Wembley HA9 7PB",
+    lat: 51.5579, lng: -0.2956,
+    phone: "020 8904 0400",
+    website: "masjidtauheed.org",
+    facilities: ["sisters", "wudu", "parking", "quran", "wheelchair"],
+    about: "A large mosque in Wembley serving the substantial Muslim community of Brent, with capacity for thousands on Jumu'ah.",
+    prayers: { fajr:"05:08", zuhr:"13:12", asr:"16:27", maghrib:"20:40", isha:"21:57" },
+    open24: false
+  },
+  {
+    id: 21,
+    name: "Clapham Park Mosque",
+    borough: "Lambeth",
+    postcode: "SW4 7AA",
+    address: "23 Thornton Road, London SW4 7AA",
+    lat: 51.4536, lng: -0.1426,
+    phone: "020 8674 1100",
+    website: "claphamparkmosque.org",
+    facilities: ["sisters", "wudu"],
+    about: "A community mosque in South London, known for outreach activities and interfaith dialogue with local churches and synagogues.",
+    prayers: { fajr:"05:18", zuhr:"13:17", asr:"16:32", maghrib:"20:44", isha:"22:02" },
+    open24: false
+  }
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let activeFilters = new Set();
+let searchQuery = "";
+let selectedId = null;
+let userLat = null, userLng = null;
+let map, markers = {}, userMarker = null;
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function getCurrentPrayer() {
+  const now = new Date();
+  const hm = now.getHours() * 60 + now.getMinutes();
+  const toMin = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+  const order = ["fajr","zuhr","asr","maghrib","isha"];
+  let current = "isha";
+  for (let i = order.length - 1; i >= 0; i--) {
+    // use first mosque times as approximation for "current prayer"
+    const pt = toMin(MOSQUES[0].prayers[order[i]]);
+    if (hm >= pt) { current = order[i]; break; }
+  }
+  return current;
+}
+
+function isOpenNow(mosque) {
+  if (mosque.open24) return true;
+  const now = new Date();
+  const hm = now.getHours() * 60 + now.getMinutes();
+  const toMin = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+  const fajr = toMin(mosque.prayers.fajr);
+  const isha = toMin(mosque.prayers.isha);
+  return hm >= fajr && hm <= isha + 60;
+}
+
+function getDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2-lat1) * Math.PI/180;
+  const dLng = (lng2-lng1) * Math.PI/180;
+  const a = Math.sin(dLat/2)*Math.sin(dLat/2) +
+            Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*
+            Math.sin(dLng/2)*Math.sin(dLng/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function formatDist(km) {
+  if (km < 1) return Math.round(km*1000) + "m";
+  return km.toFixed(1) + " km";
+}
+
+function getNextPrayer(mosque) {
+  const now = new Date();
+  const hm = now.getHours() * 60 + now.getMinutes();
+  const toMin = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+  const order = [["Fajr","fajr"],["Zuhr","zuhr"],["Asr","asr"],["Maghrib","maghrib"],["Isha","isha"]];
+  for (const [label, key] of order) {
+    if (hm < toMin(mosque.prayers[key])) return { label, time: mosque.prayers[key] };
+  }
+  return { label: "Fajr", time: mosque.prayers.fajr };
+}
+
+// ── FILTER & SEARCH ───────────────────────────────────────────────────────────
+function getFiltered() {
+  let list = MOSQUES.filter(m => {
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!m.name.toLowerCase().includes(q) && !m.borough.toLowerCase().includes(q) && !m.postcode.toLowerCase().includes(q)) return false;
+    }
+    for (const f of activeFilters) {
+      if (f === "open") { if (!isOpenNow(m)) return false; }
+      else { if (!m.facilities.includes(f)) return false; }
+    }
+    return true;
+  });
+  const sort = document.getElementById("sort-select").value;
+  if (sort === "name") list.sort((a,b) => a.name.localeCompare(b.name));
+  else if (sort === "borough") list.sort((a,b) => a.borough.localeCompare(b.borough));
+  else if (sort === "distance" && userLat !== null) {
+    list.sort((a,b) => getDistance(userLat,userLng,a.lat,a.lng) - getDistance(userLat,userLng,b.lat,b.lng));
+  }
+  return list;
+}
+
+function toggleFilter(el) {
+  const f = el.dataset.filter;
+  if (activeFilters.has(f)) { activeFilters.delete(f); el.classList.remove("active"); }
+  else { activeFilters.add(f); el.classList.add("active"); }
+  renderList();
+  updateMarkers();
+}
+
+document.getElementById("search-input").addEventListener("input", e => {
+  searchQuery = e.target.value;
+  renderList();
+  updateMarkers();
+});
+
+// ── RENDER LIST ───────────────────────────────────────────────────────────────
+function renderList() {
+  const filtered = getFiltered();
+  const container = document.getElementById("mosque-list");
+  document.getElementById("results-count").innerHTML = `<strong>${filtered.length}</strong> result${filtered.length !== 1 ? "s" : ""}`;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="no-results"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><p>No mosques match your search</p></div>`;
+    return;
+  }
+
+  const currentPrayer = getCurrentPrayer();
+  container.innerHTML = filtered.map(m => {
+    const dist = userLat !== null ? `<span class="distance-badge">${formatDist(getDistance(userLat,userLng,m.lat,m.lng))}</span>` : "";
+    const next = getNextPrayer(m);
+    const tags = m.facilities.map(f => {
+      const labels = { sisters:"Sisters section", wudu:"Wudu", parking:"Parking", wheelchair:"Wheelchair", quran:"Quran classes" };
+      return `<span class="tag tag-${f}">${labels[f]||f}</span>`;
+    }).join("") + (isOpenNow(m) ? `<span class="tag tag-open">Open now</span>` : "");
+
+    return `<div class="mosque-card${selectedId===m.id?" selected":""}" onclick="selectMosque(${m.id})">
+      <div class="card-top">
+        <div class="card-name">${m.name}</div>
+        ${dist}
+      </div>
+      <div class="card-borough">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        ${m.borough} · ${m.postcode}
+      </div>
+      <div class="tag-row">${tags}</div>
+      <div class="card-next-prayer">Next: <span class="prayer-pill">${next.label} ${next.time}</span></div>
+    </div>`;
+  }).join("");
+}
+
+// ── MAP ───────────────────────────────────────────────────────────────────────
+function initMap() {
+  map = L.map("map", { zoomControl: true }).setView([51.505, -0.09], 11);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+    maxZoom: 19
+  }).addTo(map);
+
+  MOSQUES.forEach(m => addMarker(m));
+}
+
+function createIcon(active) {
+  return L.divIcon({
+    className: "",
+    html: `<div style="width:30px;height:30px;background:${active?"#c9963a":"#1a5c3a"};border:2.5px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,0.3)">
+      <div style="transform:rotate(45deg);width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;">🕌</div></div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 30],
+    popupAnchor: [0, -32]
+  });
+}
+
+function addMarker(m) {
+  const marker = L.marker([m.lat, m.lng], { icon: createIcon(false) }).addTo(map);
+  marker.bindPopup(`<div class="popup-inner">
+    <div class="popup-name">${m.name}</div>
+    <div class="popup-borough">${m.borough}</div>
+    <button class="popup-btn" onclick="selectMosque(${m.id})">View details →</button>
+  </div>`, { closeButton: false, maxWidth: 220 });
+  marker.on("click", () => selectMosque(m.id));
+  markers[m.id] = marker;
+}
+
+function updateMarkers() {
+  const filtered = getFiltered();
+  const filteredIds = new Set(filtered.map(m => m.id));
+  MOSQUES.forEach(m => {
+    const marker = markers[m.id];
+    if (!marker) return;
+    if (filteredIds.has(m.id)) {
+      marker.setOpacity(1);
+      marker.setIcon(createIcon(m.id === selectedId));
+    } else {
+      marker.setOpacity(0.25);
+    }
+  });
+}
+
+// ── SELECTION ─────────────────────────────────────────────────────────────────
+function selectMosque(id) {
+  selectedId = id;
+  const m = MOSQUES.find(x => x.id === id);
+  if (!m) return;
+
+  // Update list
+  renderList();
+  updateMarkers();
+
+  // Fly map
+  map.flyTo([m.lat, m.lng], 15, { duration: 0.8 });
+  markers[id].openPopup();
+
+  // Show detail
+  showDetail(m);
+
+  // Scroll card into view
+  setTimeout(() => {
+    const cards = document.querySelectorAll(".mosque-card");
+    const filtered = getFiltered();
+    const idx = filtered.findIndex(x => x.id === id);
+    if (idx >= 0 && cards[idx]) cards[idx].scrollIntoView({ behavior:"smooth", block:"nearest" });
+  }, 100);
+}
+
+function showDetail(m) {
+  document.getElementById("detail-name").textContent = m.name;
+  document.getElementById("detail-borough").textContent = `${m.borough} · ${m.postcode}`;
+  document.getElementById("detail-address").textContent = m.address;
+  document.getElementById("detail-phone").textContent = m.phone;
+  document.getElementById("detail-web").textContent = m.website;
+  document.getElementById("detail-about").textContent = m.about;
+
+  const currentPrayer = getCurrentPrayer();
+  const prayerNames = { fajr:"Fajr", zuhr:"Zuhr", asr:"Asr", maghrib:"Maghrib", isha:"Isha" };
+  document.getElementById("detail-prayers").innerHTML = Object.entries(m.prayers).map(([k,v]) =>
+    `<tr class="${k===currentPrayer?"current-prayer":""}"><td class="p-name">${prayerNames[k]}</td><td class="p-time">${v}</td></tr>`
+  ).join("");
+
+  const tagLabels = { sisters:"Sisters section", wudu:"Wudu facilities", parking:"Parking", wheelchair:"Wheelchair access", quran:"Quran classes" };
+  document.getElementById("detail-tags").innerHTML = m.facilities.map(f =>
+    `<span class="tag tag-${f}">${tagLabels[f]||f}</span>`
+  ).join("") + (isOpenNow(m) ? `<span class="tag tag-open">Open now</span>` : "");
+
+  document.getElementById("detail-overlay").classList.add("open");
+}
+
+function closeDetail() {
+  selectedId = null;
+  document.getElementById("detail-overlay").classList.remove("open");
+  renderList();
+  updateMarkers();
+}
+
+// ── GEOLOCATION ───────────────────────────────────────────────────────────────
+function useMyLocation() {
+  if (!navigator.geolocation) { alert("Geolocation is not supported by your browser."); return; }
+  const btn = document.querySelector(".search-btn");
+  btn.textContent = "Locating…";
+  navigator.geolocation.getCurrentPosition(pos => {
+    userLat = pos.coords.latitude;
+    userLng = pos.coords.longitude;
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.circleMarker([userLat, userLng], {
+      radius: 8, fillColor: "#3b82f6", color: "white", weight: 2.5, fillOpacity: 1
+    }).addTo(map).bindPopup("You are here");
+    map.flyTo([userLat, userLng], 13, { duration: 1 });
+    document.getElementById("sort-select").value = "distance";
+    renderList();
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg> Use my location`;
+  }, () => {
+    alert("Unable to retrieve your location. Please allow location access and try again.");
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg> Use my location`;
+  });
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+initMap();
+renderList();
+</script>
+</body>
+</html>
